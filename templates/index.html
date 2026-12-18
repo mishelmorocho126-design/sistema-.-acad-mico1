@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistema de Gestión Académica</title>
+    <style>
+        * { box-sizing: border-box; }
+        body { font-family: Arial, sans-serif; background: #f0f2f5; margin: 0; padding: 25px; color: #263238; }
+        .contenedor { max-width: 1050px; margin: auto; background: white; padding: 25px; border-radius: 12px; box-shadow: 0 3px 12px #ccc; }
+        h1 { text-align: center; color: #263b64; }
+        h2 { color: #263b64; margin-top: 26px; }
+        .formulario { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 15px; }
+        label { display: block; font-weight: bold; }
+        input { width: 100%; padding: 10px; margin-top: 6px; border: 1px solid #bbb; border-radius: 6px; }
+        button { padding: 11px 18px; border: 0; border-radius: 6px; cursor: pointer; color: white; background: #315b9a; margin-top: 15px; }
+        button:hover { background: #203e70; }
+        .secundario { background: #697586; }
+        .recuperacion { display: none; }
+        .tabla-contenedor { overflow-x: auto; }
+        table { width: 100%; border-collapse: collapse; margin-top: 15px; }
+        th, td { border: 1px solid #ddd; padding: 10px; text-align: center; }
+        th { background: #263b64; color: white; }
+        .resumen { display: flex; justify-content: space-around; flex-wrap: wrap; gap: 12px; margin-top: 20px; }
+        .tarjeta { background: #e9eff8; padding: 18px; border-radius: 8px; text-align: center; flex: 1; min-width: 140px; }
+        .tarjeta h3 { margin: 5px; color: #263b64; }
+        .mensaje { padding: 10px; border-radius: 6px; margin: 12px 0; background: #ffe8e8; color: #8b1e1e; }
+        .acciones { display: flex; gap: 10px; flex-wrap: wrap; }
+        @media (max-width: 600px) { body { padding: 10px; } .contenedor { padding: 16px; } .formulario { grid-template-columns: 1fr; } }
+    </style>
+</head>
+<body>
+<div class="contenedor">
+    <h1>Sistema de Gestión Académica</h1>
+    <p>Registro y control del rendimiento de los estudiantes.</p>
+
+    {% with mensajes = get_flashed_messages(with_categories=true) %}
+      {% for categoria, mensaje in mensajes %}
+        <div class="mensaje">{{ mensaje }}</div>
+      {% endfor %}
+    {% endwith %}
+
+    <h2>Ingresar estudiante</h2>
+    <form method="POST" action="{{ url_for('index') }}" id="formulario">
+        <div class="formulario">
+            <div>
+                <label for="nombre">Nombre y apellido:</label>
+                <input type="text" id="nombre" name="nombre" required>
+            </div>
+            <div>
+                <label for="nota_medio">Nota de medio ciclo (0 a 10):</label>
+                <input type="number" id="nota_medio" name="nota_medio" min="0" max="10" step="0.01" required>
+            </div>
+            <div>
+                <label for="nota_fin">Nota de fin de ciclo (0 a 10):</label>
+                <input type="number" id="nota_fin" name="nota_fin" min="0" max="10" step="0.01" required>
+            </div>
+            <div>
+                <label for="asistencia">Puntaje de asistencia (0 a 100):</label>
+                <input type="number" id="asistencia" name="asistencia" min="0" max="100" step="0.01" required>
+            </div>
+            <div class="recuperacion" id="campoRecuperacion">
+                <label for="nota_recuperacion">Nota de recuperación (0 a 10):</label>
+                <input type="number" id="nota_recuperacion" name="nota_recuperacion" min="0" max="10" step="0.01">
+            </div>
+        </div>
+        <div class="acciones">
+            <button type="submit">Agregar estudiante</button>
+        </div>
+    </form>
+
+    <h2>Resultados de los estudiantes</h2>
+    <div class="tabla-contenedor">
+        <table>
+            <thead>
+                <tr><th>N.º</th><th>Estudiante</th><th>Promedio final</th><th>Asistencia</th><th>Resultado</th></tr>
+            </thead>
+            <tbody>
+            {% for estudiante in estudiantes %}
+                <tr>
+                    <td>{{ estudiante.numero }}</td>
+                    <td>{{ estudiante.nombre }}</td>
+                    <td>{{ estudiante.promedio }}</td>
+                    <td>{{ estudiante.asistencia }}</td>
+                    <td>{{ estudiante.resultado }}</td>
+                </tr>
+            {% else %}
+                <tr><td colspan="5">Todavía no se han ingresado estudiantes.</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <h2>Resumen general</h2>
+    <div class="resumen">
+        <div class="tarjeta"><h3>Total estudiantes</h3><h2>{{ total|default(0) }}</h2></div>
+        <div class="tarjeta"><h3>Aprobados</h3><h2>{{ aprobados|default(0) }}</h2></div>
+        <div class="tarjeta"><h3>Reprobados</h3><h2>{{ reprobados|default(0) }}</h2></div>
+    </div>
+    <form method="POST" action="{{ url_for('limpiar') }}" onsubmit="return confirm('¿Desea borrar todos los registros?');">
+        <button class="secundario" type="submit">Limpiar registros</button>
+    </form>
+</div>
+
+<script>
+const medio = document.getElementById("nota_medio");
+const fin = document.getElementById("nota_fin");
+const asistencia = document.getElementById("asistencia");
+const campoRecuperacion = document.getElementById("campoRecuperacion");
+const recuperacion = document.getElementById("nota_recuperacion");
+
+function verificarRecuperacion() {
+    if (medio.value === "" || fin.value === "" || asistencia.value === "") {
+        campoRecuperacion.style.display = "none";
+        recuperacion.required = false;
+        return;
+    }
+    const promedio = (parseFloat(medio.value) + parseFloat(fin.value)) / 2;
+    const porcentaje = parseFloat(asistencia.value);
+    const necesita = porcentaje >= 75 && promedio >= 4 && promedio < 7;
+    campoRecuperacion.style.display = necesita ? "block" : "none";
+    recuperacion.required = necesita;
+    if (!necesita) recuperacion.value = "";
+}
+[medio, fin, asistencia].forEach(campo => campo.addEventListener("input", verificarRecuperacion));
+</script>
+</body>
+</html>
